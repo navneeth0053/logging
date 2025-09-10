@@ -1,0 +1,47 @@
+apiVersion: logging.banzaicloud.io/v1beta1
+kind: ClusterOutput
+metadata:
+  name: kafka-cnpg
+  namespace: cattle-logging-system
+spec:
+  kafka:
+    brokers:
+      - "YOUR_BOOTSTRAP_1:9092"
+      - "YOUR_BOOTSTRAP_2:9092"
+    topic: "k8s-logs-cnpg"
+    # Record format: log body + k8s metadata
+    # 'json' formats the key 'log' plus labels etc. NiFi will love this.
+    # You can add 'timestamp_key' if you want a strict field name.
+    rdkafka:
+      # Reliability / batching
+      "queue.buffering.max.ms": "1000"
+      "batch.num.messages": "1000"
+      "compression.codec": "lz4"
+      "message.send.max.retries": "10"
+      "request.timeout.ms": "30000"
+      # TLS & SASL (Confluent)
+      "security.protocol": "SASL_SSL"
+      "sasl.mechanisms": "PLAIN"
+      # Pull from secret
+      "sasl.username": "${KAFKA_SASL_USERNAME}"
+      "sasl.password": "${KAFKA_SASL_PASSWORD}"
+    # TLS trust if custom CA
+    tls:
+      enabled: true
+      caFile:
+        valueFrom:
+          secretKeyRef:
+            name: kafka-ca
+            key: ca.crt
+  # Env vars to resolve the SASL creds in rdkafka map above
+  env:
+    - name: KAFKA_SASL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: kafka-sasl
+          key: username
+    - name: KAFKA_SASL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: kafka-sasl
+          key: password
