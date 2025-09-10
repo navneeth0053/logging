@@ -1,0 +1,39 @@
+apiVersion: logging.banzaicloud.io/v1beta1
+kind: ClusterFlow
+metadata:
+  name: cnpg-to-kafka
+  namespace: cattle-logging-system
+spec:
+  match:
+    - select:
+        # Example label selector (adjust to your reality)
+        labels:
+          # e.g., CNPG uses this on pods; inspect and change as needed
+          "cnpg.io/cluster": "*"
+  filters:
+    # Parse CRI log format (RKE2/containerd)
+    - parser:
+        # Built-in 'cri' parser
+        parse:
+          type: cri
+    # Attach k8s metadata (namespace, pod, container, labels, annotations)
+    - kubernetes: {}
+    # Nest selected metadata under a top-level object to keep JSON clean
+    - nest:
+        operation: nest
+        wildcard:
+          - kubernetes_*
+        nest_under: k8s
+    # Add fixed fields to help downstream routing
+    - add:
+        fields:
+          cluster: "rke2-prod"            # change to your cluster name
+          environment: "nonprod"          # prod/nonprod/dev etc.
+          source: "fluent-bit"
+    # Optional: flatten CRI 'log' key to 'message'
+    - modify:
+        rename:
+          - key: log
+            rename: message
+  globalOutputRefs:
+    - kafka-cnpg
