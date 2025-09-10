@@ -1,0 +1,5 @@
+  match:
+    - select:
+        namespaces:
+          - "cnpg"
+          - "databases"
